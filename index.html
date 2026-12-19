@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Partida 2026 y Puestos</title>
+    <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1300px;
+            margin: auto;
+            background: #fff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .upload-section {
+            display: flex;
+            gap: 20px;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .box {
+            flex: 1;
+            min-width: 280px;
+            border: 2px dashed #3498db;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+            background: #f9fbfd;
+        }
+        .box h3 {
+            margin-top: 0;
+            color: #2980b9;
+        }
+        input[type="file"] {
+            margin-top: 10px;
+        }
+        .actions {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            flex: 1;
+            min-width: 220px;
+            padding: 12px;
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #219150;
+        }
+        button:disabled {
+            background-color: #95a5a6;
+            cursor: not-allowed;
+        }
+        #btnDescargar {
+            background-color: #2980b9;
+            display: none;
+        }
+        #btnDescargar:hover {
+            background-color: #1f6391;
+        }
+        .summary {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            text-align: center;
+            display: none;
+        }
+        .summary.ok {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .summary.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .info-bar {
+            text-align: center;
+            font-size: 14px;
+            color: #555;
+            margin-bottom: 15px;
+        }
+        .table-wrapper {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+            font-size: 13px;
+        }
+        th {
+            background-color: #2c3e50;
+            color: white;
+        }
+        .status-ok {
+            color: #27ae60;
+            font-weight: bold;
+        }
+        .status-err {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+        .note {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Verificador de Carpeta (PDF y ASPX) vs Excel</h1>
+    
+    <div class="upload-section">
+        <div class="box">
+            <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
+            <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
+            <p class="note">Columnas que verifica: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b>, <b>Salario Mensual</b>, <b>Total</b></p>
+        </div>
+        <div class="box">
+            <h3>2. Selecciona la carpeta con los documentos</h3>
+            <input type="file" id="pdfFolder" webkitdirectory directory multiple>
+            <p class="note">Leerá automáticamente todos los archivos <b>.pdf</b> y <b>.aspx</b> dentro de la carpeta.</p>
+        </div>
+    </div>
+
+    <div id="infoArchivos" class="info-bar"></div>
+
+    <div class="actions">
+        <button id="btnVerificar" onclick="procesarArchivos()">Verificar Datos</button>
+        <button id="btnDescargar" onclick="descargarReporte()">Descargar Reporte en Excel (.xlsx)</button>
+    </div>
+
+    <div id="resumen" class="summary"></div>
+
+    <div class="table-wrapper">
+        <table id="tablaResultados" style="display: none;">
+            <thead>
+                <tr>
+                    <th>Nombre (Excel)</th>
+                    <th>Puesto / Cargo</th>
+                    <th>Partida Presupuestaria 2026</th>
+                    <th>Salario Mensual</th>
+                    <th>Total</th>
+                    <th>Estado</th>
+                    <th>Detalle / Error encontrado</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    let datosReporte = [];
+
+    function esArchivoValido(file) {
+        const nombre = file.name.toLowerCase();
+        return nombre.endsWith('.pdf') || nombre.endsWith('.aspx');
+    }
+
+    document.getElementById('pdfFolder').addEventListener('change', function(e) {
+        const archivos = Array.from(e.target.files);
+        const validos = archivos.filter(esArchivoValido);
+        const infoDiv = document.getElementById('infoArchivos');
+        if (validos.length > 0) {
+            const pdfs = validos.filter(f => f.name.toLowerCase().endsWith('.pdf')).length;
+            const aspx = validos.filter(f => f.name.toLowerCase().endsWith('.aspx')).length;
+            infoDiv.innerHTML = `Se detectaron <b>${validos.length}</b> archivo(s) compatibles (${pdfs} PDF y ${aspx} ASPX).`;
+        } else {
+            infoDiv.innerHTML = `<span style="color: #e74c3c;">No se encontraron archivos PDF ni ASPX en esa carpeta.</span>`;
+        }
+    });
+
+    function normalizarTexto(texto) {
+        if (!texto) return "";
+        return texto.toString()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function normalizarNumero(valor) {
+        if (valor === undefined || valor === null) return "";
+        let limpio = valor.toString().replace(/[^0-9.]/g, "");
+        let num = parseFloat(limpio);
+        return isNaN(num) ? "" : num.toFixed(2);
+    }
+
+    function esContenidoPDF(arrayBuffer) {
+        const header = new Uint8Array(arrayBuffer.slice(0, 5));
+        const signature = String.fromCharCode(...header);
+        return signature.startsWith('%PDF');
+    }
+
+    async function extraerTextoDeArchivos(archivos) {
+        let textoTotal = "";
+        for (let i = 0; i < archivos.length; i++) {
+            const file = archivos[i];
+            document.getElementById('infoArchivos').innerText = `Leyendo archivo ${i + 1} de ${archivos.length}: ${file.name}...`;
+            
+            const arrayBuffer = await file.arrayBuffer();
+
+            if (esContenidoPDF(arrayBuffer)) {
+                try {
+                    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                    for (let p = 1; p <= pdf.numPages; p++) {
+                        const page = await pdf.getPage(p);
+                        const textContent = await page.getTextContent();
+                        const pageText = textContent.items.map(item => item.str).join(" ");
+                        textoTotal += " " + pageText;
+                    }
+                } catch (err) {
+                    console.warn(`No se pudo leer ${file.name} como PDF:`, err);
+                }
+            } else {
+                const decoder = new TextDecoder("utf-8");
+                const rawText = decoder.decode(arrayBuffer);
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(rawText, "text/html");
+                textoTotal += " " + (doc.body ? doc.body.innerText : rawText);
+            }
+        }
+        return textoTotal;
+    }
+
+    function leerExcel(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+                resolve(json);
+            };
+            reader.onerror = reject;
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    async function procesarArchivos() {
+        const excelInput = document.getElementById('excelFile').files[0];
+        const todosLosArchivos = Array.from(document.getElementById('pdfFolder').files);
+        const archivosValidos = todosLosArchivos.filter(esArchivoValido);
+        
+        const resumenDiv = document.getElementById('resumen');
+        const tabla = document.getElementById('tablaResultados');
+        const tbody = tabla.querySelector('tbody');
+        const btn = document.getElementById('btnVerificar');
+        const btnDesc = document.getElementById('btnDescargar');
+        const infoDiv = document.getElementById('infoArchivos');
+
+        if (!excelInput) {
+            alert("Por favor, sube el archivo Excel.");
+            return;
+        }
+        if (archivosValidos.length === 0) {
+            alert("Por favor, selecciona una carpeta que contenga archivos PDF o ASPX.");
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerText = "Procesando archivos...";
+        btnDesc.style.display = "none";
+        tbody.innerHTML = "";
+        resumenDiv.style.display = "none";
+        tabla.style.display = "none";
+        datosReporte = [];
+
+        try {
+            const textoBruto = await extraerTextoDeArchivos(archivosValidos);
+            const textoNorm = normalizarTexto(textoBruto);
+            const textoNumeros = textoBruto.replace(/,/g, "");
+            // Versión sin espacios ni guiones para comparar partidas aunque tengan saltos de línea en el PDF
+            const textoSinEspacios = textoNorm.replace(/[\s\-]/g, "");
+
+            infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
+
+            const filasExcel = await leerExcel(excelInput);
+            if (filasExcel.length === 0) {
+                alert("El archivo Excel está vacío.");
+                btn.disabled = false;
+                btn.innerText = "Verificar Datos";
+                return;
+            }
+
+            let erroresTotales = 0;
+
+            filasExcel.forEach(fila => {
+                const keys = Object.keys(fila);
+                
+                const getCol = (palabrasClave, excluir = []) => {
+                    const key = keys.find(k => {
+                        const kNorm = normalizarTexto(k);
+                        const coincide = palabrasClave.some(p => kNorm.includes(p));
+                        const excluido = excluir.some(ex => kNorm.includes(ex));
+                        return coincide && !excluido;
+                    });
+                    return key ? fila[key] : "";
+                };
+
+                const nombre = getCol(["nombre", "empleado", "persona"]);
+                const puesto = getCol(["puesto", "cargo", "plaza", "funcion"]);
+                const partida2026 = getCol(["partida presupuestaria 2026", "partida 2026", "partida"], ["2025", "2027"]);
+                const salario = getCol(["salario", "sueldo", "mensual"]);
+                const total = getCol(["total", "monto"]);
+
+                if (!nombre && !puesto && !partida2026 && !salario && !total) return;
+
+                let erroresFila = [];
+
+                // 1. Verificar Nombre
+                if (nombre && !textoNorm.includes(normalizarTexto(nombre))) {
+                    erroresFila.push("Falta Nombre en PDF");
+                }
+                // 2. Verificar Puesto
+                if (puesto && !textoNorm.includes(normalizarTexto(puesto))) {
+                    erroresFila.push("Puesto no coincide");
+                }
+                // 3. Verificar Partida Presupuestaria 2026 (ignora saltos de línea o espacios)
+                if (partida2026) {
+                    const partNorm = normalizarTexto(partida2026).replace(/[\s\-]/g, "");
+                    if (!textoSinEspacios.includes(partNorm)) {
+                        erroresFila.push("Partida Presupuestaria 2026 no coincide");
+                    }
+                }
+                // 4. Verificar Salario Mensual
+                const salNorm = normalizarNumero(salario);
+                if (salNorm && !textoNumeros.includes(salNorm)) {
+                    erroresFila.push(`Salario (${salNorm}) no encontrado`);
+                }
+                // 5. Verificar Total
+                const totNorm = normalizarNumero(total);
+                if (totNorm && !textoNumeros.includes(totNorm)) {
+                    erroresFila.push(`Total (${totNorm}) no encontrado`);
+                }
+
+                const estadoTexto = erroresFila.length > 0 ? "ERROR" : "TODO BIEN";
+                const detalleTexto = erroresFila.length > 0 ? erroresFila.join(" | ") : "Coincide en los documentos";
+
+                if (erroresFila.length > 0) erroresTotales++;
+
+                // Guardar fila para el reporte descargable
+                datosReporte.push({
+                    "Nombre (Excel)": nombre,
+                    "Puesto / Cargo": puesto,
+                    "Partida Presupuestaria 2026": partida2026,
+                    "Salario Mensual": salario,
+                    "Total": total,
+                    "Estado": estadoTexto,
+                    "Detalle / Error": detalleTexto
+                });
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${nombre}</td>
+                    <td>${puesto}</td>
+                    <td>${partida2026}</td>
+                    <td>${salario}</td>
+                    <td>${total}</td>
+                    <td class="${erroresFila.length > 0 ? 'status-err' : 'status-ok'}">${estadoTexto}</td>
+                    <td>${detalleTexto}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            tabla.style.display = "table";
+            resumenDiv.style.display = "block";
+            btnDesc.style.display = "block";
+
+            if (erroresTotales === 0) {
+                resumenDiv.className = "summary ok";
+                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos y partidas presupuestarias 2026 coinciden.";
+            } else {
+                resumenDiv.className = "summary error";
+                resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
+            }
+
+        } catch (error) {
+            console.error(error);
+            alert("Hubo un error al procesar los archivos. Revisa la consola del navegador para más detalles.");
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "Verificar Datos";
+        }
+    }
+
+    function descargarReporte() {
+        if (datosReporte.length === 0) {
+            alert("No hay datos para descargar.");
+            return;
+        }
+        const hoja = XLSX.utils.json_to_sheet(datosReporte);
+        const libro = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(libro, hoja, "Reporte Verificacion");
+        
+        const fecha = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(libro, `Reporte_Verificacion_${fecha}.xlsx`);
+    }
+</script>
+
+</body>
+</html>
