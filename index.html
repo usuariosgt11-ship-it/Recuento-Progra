@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Con Lista de Faltantes y Ubicación</title>
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Con Nombres Faltantes en Resumen</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -117,7 +117,7 @@
         }
         .count-table {
             width: 100%;
-            max-width: 750px;
+            max-width: 900px;
             border-collapse: collapse;
             margin-bottom: 15px;
         }
@@ -130,12 +130,25 @@
             text-align: center;
             font-size: 16px;
             font-weight: bold;
+            vertical-align: middle;
         }
         .count-ok {
             color: #27ae60;
         }
         .count-missing {
             color: #e74c3c;
+        }
+        /* Estilo para la lista de nombres dentro de la tabla de resumen */
+        .lista-faltantes-celda {
+            margin-top: 6px;
+            padding-left: 18px;
+            text-align: left;
+            font-size: 12px;
+            font-weight: normal;
+            color: #c0392b;
+        }
+        .lista-faltantes-celda li {
+            margin-bottom: 3px;
         }
         .missing-box {
             display: none;
@@ -223,7 +236,7 @@
 
     <div id="resumen" class="summary"></div>
 
-    <!-- TABLA DE CONTEO DE NOMBRES -->
+    <!-- TABLA DE CONTEO DE NOMBRES (CON LOS NOMBRES FALTANTES ADENTRO) -->
     <div id="seccionConteo" class="count-section">
         <h2>Resumen de Cantidad de Nombres</h2>
         <table class="count-table">
@@ -239,13 +252,16 @@
                 <tr>
                     <td id="cntExcel">0</td>
                     <td id="cntEncontrados" class="count-ok">0</td>
-                    <td id="cntFaltantes" class="count-missing">0</td>
+                    <td class="count-missing">
+                        <div id="cntFaltantes">0</div>
+                        <ul id="listaFaltantesResumen" class="lista-faltantes-celda" style="display: none;"></ul>
+                    </td>
                     <td id="cntPorcentaje">0%</td>
                 </tr>
             </tbody>
         </table>
 
-        <!-- NUEVA TABLA: NOMBRES FALTANTES Y DÓNDE ESTÁN REGISTRADOS -->
+        <!-- TABLA DETALLADA DE NOMBRES FALTANTES -->
         <div id="cajaFaltantes" class="missing-box">
             <h3>Detalle de Nombres Faltantes y Dónde Están Registrados</h3>
             <div class="table-wrapper">
@@ -343,7 +359,6 @@
         return signature.startsWith('%PDF');
     }
 
-    // Ahora guarda el texto POR CADA ARCHIVO para saber exactamente en qué PDF/ASPX aparece cada nombre
     async function extraerTextosPorArchivo(archivos) {
         let listaArchivos = [];
         for (let i = 0; i < archivos.length; i++) {
@@ -403,6 +418,7 @@
         
         const resumenDiv = document.getElementById('resumen');
         const seccionConteo = document.getElementById('seccionConteo');
+        const listaFaltantesResumen = document.getElementById('listaFaltantesResumen');
         const cajaFaltantes = document.getElementById('cajaFaltantes');
         const tbodyFaltantes = document.getElementById('tablaFaltantes').querySelector('tbody');
         const tabla = document.getElementById('tablaResultados');
@@ -425,6 +441,8 @@
         btnDesc.style.display = "none";
         tbody.innerHTML = "";
         tbodyFaltantes.innerHTML = "";
+        listaFaltantesResumen.innerHTML = "";
+        listaFaltantesResumen.style.display = "none";
         resumenDiv.style.display = "none";
         seccionConteo.style.display = "none";
         cajaFaltantes.style.display = "none";
@@ -455,7 +473,7 @@
             let numFaltante = 0;
 
             filasExcel.forEach((fila, index) => {
-                const filaExcelNum = index + 2; // +2 porque la fila 1 son los encabezados
+                const filaExcelNum = index + 2;
                 const keys = Object.keys(fila);
                 
                 const getCol = (palabrasClave, excluir = []) => {
@@ -484,7 +502,7 @@
                 let erroresFila = [];
                 let archivosDondeAparece = [];
 
-                // 1. Verificar y contar Nombre, identificando en qué PDF/ASPX aparece
+                // 1. Verificar y contar Nombre
                 if (nombre && nombre.toString().trim() !== "") {
                     totalNombresExcel++;
                     const nombreNorm = normalizarTexto(nombre);
@@ -509,6 +527,12 @@
                             "Estado en PDF / ASPX": "No encontrado en ningún documento"
                         });
 
+                        // Agregar dentro de la tablita de Resumen de Cantidad de Nombres
+                        const li = document.createElement('li');
+                        li.innerHTML = `<b>${nombre}</b> (Fila ${filaExcelNum})`;
+                        listaFaltantesResumen.appendChild(li);
+
+                        // Agregar a la tabla detallada de faltantes
                         const trF = document.createElement('tr');
                         trF.innerHTML = `
                             <td>${numFaltante}</td>
@@ -590,6 +614,7 @@
             seccionConteo.style.display = "block";
 
             if (nombresFaltantes > 0) {
+                listaFaltantesResumen.style.display = "block";
                 cajaFaltantes.style.display = "block";
             }
 
@@ -599,6 +624,7 @@
                     "En Excel": totalNombresExcel,
                     "Encontrados en PDF / ASPX": nombresEncontradosPDF,
                     "Faltantes (No encontrados)": nombresFaltantes,
+                    "Nombres Faltantes": datosFaltantes.map(f => f["Nombre Faltante"]).join(", "),
                     "% de Coincidencia": porcentaje
                 }
             ];
