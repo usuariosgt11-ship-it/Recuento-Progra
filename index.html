@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Partida 2026 y Puestos</title>
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Con Fecha Fin de Contrato</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -16,7 +16,7 @@
             padding: 20px;
         }
         .container {
-            max-width: 1300px;
+            max-width: 1350px;
             margin: auto;
             background: #fff;
             padding: 25px;
@@ -179,7 +179,7 @@
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Columnas que verifica: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b>, <b>Salario Mensual</b>, <b>Total</b></p>
+            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b>, <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -197,7 +197,7 @@
 
     <div id="resumen" class="summary"></div>
 
-    <!-- NUEVA TABLA DE CONTEO DE NOMBRES -->
+    <!-- TABLA DE CONTEO DE NOMBRES -->
     <div id="seccionConteo" class="count-section">
         <h2>Resumen de Cantidad de Nombres</h2>
         <table class="count-table">
@@ -229,6 +229,7 @@
                     <th>Partida Presupuestaria 2026</th>
                     <th>Salario Mensual</th>
                     <th>Total</th>
+                    <th>Fecha Fin de Contrato</th>
                     <th>Estado</th>
                     <th>Detalle / Error encontrado</th>
                 </tr>
@@ -276,6 +277,19 @@
         let limpio = valor.toString().replace(/[^0-9.]/g, "");
         let num = parseFloat(limpio);
         return isNaN(num) ? "" : num.toFixed(2);
+    }
+
+    // Formatear fechas de Excel (convierte números seriales de Excel a DD/MM/AAAA)
+    function formatearFechaExcel(valor) {
+        if (valor === undefined || valor === null || valor === "") return "";
+        if (typeof valor === "number" && valor > 20000 && valor < 100000) {
+            const fechaUTC = new Date(Math.round((valor - 25569) * 86400 * 1000));
+            const dia = String(fechaUTC.getUTCDate()).padStart(2, '0');
+            const mes = String(fechaUTC.getUTCMonth() + 1).padStart(2, '0');
+            const anio = fechaUTC.getUTCFullYear();
+            return `${dia}/${mes}/${anio}`;
+        }
+        return valor.toString().trim();
     }
 
     function esContenidoPDF(arrayBuffer) {
@@ -400,6 +414,12 @@
                 const partida2026 = getCol(["partida presupuestaria 2026", "partida 2026", "partida"], ["2025", "2027"]);
                 const salario = getCol(["salario", "sueldo", "mensual"]);
                 const total = getCol(["total", "monto"]);
+                // Extraer Fecha Fin de Contrato desde el Excel (solo informativo, no se valida contra el PDF)
+                const finContratoRaw = getCol(
+                    ["fin de contrato", "fecha fin", "finalizacion", "terminacion", "vencimiento", "fin contrato", "al"],
+                    ["inicio", "salario", "total", "partida"]
+                );
+                const finContrato = formatearFechaExcel(finContratoRaw);
 
                 if (!nombre && !puesto && !partida2026 && !salario && !total) return;
 
@@ -447,6 +467,7 @@
                     "Partida Presupuestaria 2026": partida2026,
                     "Salario Mensual": salario,
                     "Total": total,
+                    "Fecha Fin de Contrato": finContrato,
                     "Estado": estadoTexto,
                     "Detalle / Error": detalleTexto
                 });
@@ -458,6 +479,7 @@
                     <td>${partida2026}</td>
                     <td>${salario}</td>
                     <td>${total}</td>
+                    <td>${finContrato}</td>
                     <td class="${erroresFila.length > 0 ? 'status-err' : 'status-ok'}">${estadoTexto}</td>
                     <td>${detalleTexto}</td>
                 `;
