@@ -106,6 +106,37 @@
             color: #555;
             margin-bottom: 15px;
         }
+        .count-section {
+            display: none;
+            margin-bottom: 25px;
+        }
+        .count-section h2 {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        .count-table {
+            width: 100%;
+            max-width: 750px;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        .count-table th {
+            background-color: #34495e;
+            color: white;
+            text-align: center;
+        }
+        .count-table td {
+            text-align: center;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .count-ok {
+            color: #27ae60;
+        }
+        .count-missing {
+            color: #e74c3c;
+        }
         .table-wrapper {
             overflow-x: auto;
         }
@@ -166,6 +197,29 @@
 
     <div id="resumen" class="summary"></div>
 
+    <!-- NUEVA TABLA DE CONTEO DE NOMBRES -->
+    <div id="seccionConteo" class="count-section">
+        <h2>Resumen de Cantidad de Nombres</h2>
+        <table class="count-table">
+            <thead>
+                <tr>
+                    <th>Nombres en Excel</th>
+                    <th>Encontrados en PDF / ASPX</th>
+                    <th>Faltantes (No encontrados)</th>
+                    <th>% de Coincidencia</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td id="cntExcel">0</td>
+                    <td id="cntEncontrados" class="count-ok">0</td>
+                    <td id="cntFaltantes" class="count-missing">0</td>
+                    <td id="cntPorcentaje">0%</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
     <div class="table-wrapper">
         <table id="tablaResultados" style="display: none;">
             <thead>
@@ -188,6 +242,7 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
 
     let datosReporte = [];
+    let datosResumenConteo = [];
 
     function esArchivoValido(file) {
         const nombre = file.name.toLowerCase();
@@ -281,6 +336,7 @@
         const archivosValidos = todosLosArchivos.filter(esArchivoValido);
         
         const resumenDiv = document.getElementById('resumen');
+        const seccionConteo = document.getElementById('seccionConteo');
         const tabla = document.getElementById('tablaResultados');
         const tbody = tabla.querySelector('tbody');
         const btn = document.getElementById('btnVerificar');
@@ -301,14 +357,15 @@
         btnDesc.style.display = "none";
         tbody.innerHTML = "";
         resumenDiv.style.display = "none";
+        seccionConteo.style.display = "none";
         tabla.style.display = "none";
         datosReporte = [];
+        datosResumenConteo = [];
 
         try {
             const textoBruto = await extraerTextoDeArchivos(archivosValidos);
             const textoNorm = normalizarTexto(textoBruto);
             const textoNumeros = textoBruto.replace(/,/g, "");
-            // Versión sin espacios ni guiones para comparar partidas aunque tengan saltos de línea en el PDF
             const textoSinEspacios = textoNorm.replace(/[\s\-]/g, "");
 
             infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
@@ -322,6 +379,8 @@
             }
 
             let erroresTotales = 0;
+            let totalNombresExcel = 0;
+            let nombresEncontradosPDF = 0;
 
             filasExcel.forEach(fila => {
                 const keys = Object.keys(fila);
@@ -346,15 +405,20 @@
 
                 let erroresFila = [];
 
-                // 1. Verificar Nombre
-                if (nombre && !textoNorm.includes(normalizarTexto(nombre))) {
-                    erroresFila.push("Falta Nombre en PDF");
+                // 1. Verificar y contar Nombre
+                if (nombre && nombre.toString().trim() !== "") {
+                    totalNombresExcel++;
+                    if (textoNorm.includes(normalizarTexto(nombre))) {
+                        nombresEncontradosPDF++;
+                    } else {
+                        erroresFila.push("Falta Nombre en PDF");
+                    }
                 }
                 // 2. Verificar Puesto
                 if (puesto && !textoNorm.includes(normalizarTexto(puesto))) {
                     erroresFila.push("Puesto no coincide");
                 }
-                // 3. Verificar Partida Presupuestaria 2026 (ignora saltos de línea o espacios)
+                // 3. Verificar Partida Presupuestaria 2026
                 if (partida2026) {
                     const partNorm = normalizarTexto(partida2026).replace(/[\s\-]/g, "");
                     if (!textoSinEspacios.includes(partNorm)) {
@@ -377,7 +441,6 @@
 
                 if (erroresFila.length > 0) erroresTotales++;
 
-                // Guardar fila para el reporte descargable
                 datosReporte.push({
                     "Nombre (Excel)": nombre,
                     "Puesto / Cargo": puesto,
@@ -400,6 +463,28 @@
                 `;
                 tbody.appendChild(tr);
             });
+
+            // Calcular y mostrar tabla de conteo
+            const nombresFaltantes = totalNombresExcel - nombresEncontradosPDF;
+            const porcentaje = totalNombresExcel > 0
+                ? ((nombresEncontradosPDF / totalNombresExcel) * 100).toFixed(1) + "%"
+                : "0%";
+
+            document.getElementById('cntExcel').innerText = totalNombresExcel;
+            document.getElementById('cntEncontrados').innerText = nombresEncontradosPDF;
+            document.getElementById('cntFaltantes').innerText = nombresFaltantes;
+            document.getElementById('cntPorcentaje').innerText = porcentaje;
+            seccionConteo.style.display = "block";
+
+            datosResumenConteo = [
+                {
+                    "Concepto": "Cantidad de Nombres",
+                    "En Excel": totalNombresExcel,
+                    "Encontrados en PDF / ASPX": nombresEncontradosPDF,
+                    "Faltantes (No encontrados)": nombresFaltantes,
+                    "% de Coincidencia": porcentaje
+                }
+            ];
 
             tabla.style.display = "table";
             resumenDiv.style.display = "block";
@@ -427,9 +512,15 @@
             alert("No hay datos para descargar.");
             return;
         }
-        const hoja = XLSX.utils.json_to_sheet(datosReporte);
         const libro = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(libro, hoja, "Reporte Verificacion");
+        
+        // Hoja 1: Resumen de conteo
+        const hojaConteo = XLSX.utils.json_to_sheet(datosResumenConteo);
+        XLSX.utils.book_append_sheet(libro, hojaConteo, "Resumen Conteo");
+
+        // Hoja 2: Detalle fila por fila
+        const hojaDetalle = XLSX.utils.json_to_sheet(datosReporte);
+        XLSX.utils.book_append_sheet(libro, hojaDetalle, "Reporte Verificacion");
         
         const fecha = new Date().toISOString().slice(0, 10);
         XLSX.writeFile(libro, `Reporte_Verificacion_${fecha}.xlsx`);
