@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador: Salario Mensual y FIN de Contratación</title>
+    <title>Verificador: Salario Mensual y FIN DE LA CONTRATACIÓN</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -191,13 +191,13 @@
 <body>
 
 <div class="container">
-    <h1>Verificador: Salario Mensual y FIN de Contratación</h1>
+    <h1>Verificador: Salario Mensual y FIN DE LA CONTRATACIÓN</h1>
     
     <div class="upload-section">
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Verifica únicamente: <b>Nombre</b>, <b>Salario Mensual</b> y <b>FIN de Contratación</b></p>
+            <p class="note">Verifica: <b>Nombre</b>, <b>Salario Mensual</b> y <b>FIN DE LA CONTRATACIÓN</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -246,7 +246,7 @@
                 <tr>
                     <th>Nombre (Excel)</th>
                     <th>Salario Mensual</th>
-                    <th>FIN de Contratación</th>
+                    <th>FIN DE LA CONTRATACIÓN</th>
                     <th>Archivo(s) donde aparece</th>
                     <th>Estado</th>
                     <th>Detalle / Error encontrado</th>
@@ -462,7 +462,6 @@
                 const filaExcelNum = index + 2;
                 const keys = Object.keys(fila);
                 
-                // Busca primero coincidencia EXACTA del encabezado y luego parcial
                 const getCol = (exactas, parciales = [], excluir = []) => {
                     let key = keys.find(k => exactas.includes(normalizarTexto(k)));
                     if (!key) {
@@ -482,10 +481,10 @@
                     ["mensual", "salario", "sueldo"],
                     ["anual", "total"]
                 );
-                // Búsqueda ESTRICTA de la columna FIN (sin la palabra "al" para evitar lugares o departamentos)
+                // Búsqueda EXACTA para "FIN DE LA CONTRATACIÓN" (y variantes comunes)
                 const finRaw = getCol(
-                    ["fin", "fecha fin", "fin de contrato", "fin contrato", "finalizacion", "terminacion", "vencimiento"],
-                    ["fecha fin", "fin de contrato", "fin contrato", "finalizacion", "terminacion", "vencimiento"],
+                    ["fin de la contratacion", "fin de contratacion", "fin de contrato", "fin", "fecha fin"],
+                    ["fin de la contratacion", "fin de contratacion", "contratacion", "fin de contrato", "fecha fin", "finalizacion", "terminacion", "vencimiento"],
                     ["inicio", "salario", "total", "partida", "departamento", "oficina", "direccion", "lugar", "puesto", "servicio"]
                 );
                 const finContrato = formatearFechaExcel(finRaw);
@@ -523,9 +522,9 @@
                     erroresFila.push(`Salario Mensual (${salNorm}) no encontrado`);
                 }
 
-                // 3. Verificar FIN de Contratación
+                // 3. Verificar FIN DE LA CONTRATACIÓN
                 if (finContrato && !verificarFechaEnTexto(finContrato, textoBruto)) {
-                    erroresFila.push(`FIN de contratación (${finContrato}) no coincide en PDF`);
+                    erroresFila.push(`FIN DE LA CONTRATACIÓN (${finContrato}) no coincide en PDF`);
                 }
 
                 const estadoTexto = erroresFila.length > 0 ? "ERROR" : "TODO BIEN";
@@ -539,7 +538,7 @@
                 datosReporte.push({
                     "Nombre (Excel)": nombre,
                     "Salario Mensual": salarioMensual,
-                    "FIN de Contratación": finContrato,
+                    "FIN DE LA CONTRATACIÓN": finContrato,
                     "Archivo(s) donde aparece": ubicacionTexto,
                     "Estado": estadoTexto,
                     "Detalle / Error": detalleTexto
@@ -589,7 +588,7 @@
 
             if (erroresTotales === 0) {
                 resumenDiv.className = "summary ok";
-                resumenDiv.innerText = "¡Todo está bien! Todos los nombres, salarios mensuales y fechas FIN de contratación coinciden.";
+                resumenDiv.innerText = "¡Todo está bien! Todos los nombres, salarios mensuales y fechas FIN DE LA CONTRATACIÓN coinciden.";
             } else {
                 resumenDiv.className = "summary error";
                 resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
