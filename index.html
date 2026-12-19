@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Con Nombres Faltantes en Resumen</title>
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Primeros 40 Dígitos de Partida</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -138,7 +138,6 @@
         .count-missing {
             color: #e74c3c;
         }
-        /* Estilo para la lista de nombres dentro de la tabla de resumen */
         .lista-faltantes-celda {
             margin-top: 6px;
             padding-left: 18px;
@@ -218,7 +217,7 @@
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b>, <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
+            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (compara primeros 40 dígitos), <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -455,6 +454,7 @@
             const textosPorArchivo = await extraerTextosPorArchivo(archivosValidos);
             const textoBruto = textosPorArchivo.map(a => a.textoNorm).join(" ");
             const textoNumeros = textoBruto.replace(/,/g, "");
+            // Versión sin espacios ni guiones para comparar partidas de manera limpia
             const textoSinEspacios = textoBruto.replace(/[\s\-]/g, "");
 
             infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
@@ -527,12 +527,10 @@
                             "Estado en PDF / ASPX": "No encontrado en ningún documento"
                         });
 
-                        // Agregar dentro de la tablita de Resumen de Cantidad de Nombres
                         const li = document.createElement('li');
                         li.innerHTML = `<b>${nombre}</b> (Fila ${filaExcelNum})`;
                         listaFaltantesResumen.appendChild(li);
 
-                        // Agregar a la tabla detallada de faltantes
                         const trF = document.createElement('tr');
                         trF.innerHTML = `
                             <td>${numFaltante}</td>
@@ -548,11 +546,12 @@
                 if (puesto && !textoBruto.includes(normalizarTexto(puesto))) {
                     erroresFila.push("Puesto no coincide");
                 }
-                // 3. Verificar Partida Presupuestaria 2026
+                // 3. Verificar Partida Presupuestaria 2026 (SOLO LOS PRIMEROS 40 DÍGITOS/CARACTERES sin guiones ni espacios)
                 if (partida2026) {
-                    const partNorm = normalizarTexto(partida2026).replace(/[\s\-]/g, "");
-                    if (!textoSinEspacios.includes(partNorm)) {
-                        erroresFila.push("Partida Presupuestaria 2026 no coincide");
+                    const partNormCompleta = normalizarTexto(partida2026).replace(/[\s\-]/g, "");
+                    const partPrimeros40 = partNormCompleta.substring(0, 40);
+                    if (partPrimeros40 && !textoSinEspacios.includes(partPrimeros40)) {
+                        erroresFila.push("Partida Presupuestaria 2026 (primeros 40 dígitos) no coincide");
                     }
                 }
                 // 4. Verificar Salario Mensual
