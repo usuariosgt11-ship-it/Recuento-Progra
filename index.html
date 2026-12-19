@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Primeros 40 Dígitos de Partida</title>
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Partida con 95% de Semejanza</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -217,7 +217,7 @@
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (compara primeros 40 dígitos), <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
+            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (acepta 95% de semejanza), <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -235,7 +235,7 @@
 
     <div id="resumen" class="summary"></div>
 
-    <!-- TABLA DE CONTEO DE NOMBRES (CON LOS NOMBRES FALTANTES ADENTRO) -->
+    <!-- TABLA DE CONTEO DE NOMBRES -->
     <div id="seccionConteo" class="count-section">
         <h2>Resumen de Cantidad de Nombres</h2>
         <table class="count-table">
@@ -352,6 +352,36 @@
         return valor.toString().trim();
     }
 
+    // Verifica la partida permitiendo hasta un 95% de semejanza (o si le faltan los últimos 4 dígitos)
+    function verificarPartidaConSemejanza(partidaNorm, textoSinEspacios, umbral = 0.95) {
+        if (!partidaNorm) return { ok: true, porcentaje: 100, nota: "" };
+
+        // 1. Coincidencia exacta (100%)
+        if (textoSinEspacios.includes(partidaNorm)) {
+            return { ok: true, porcentaje: 100, nota: "" };
+        }
+
+        // 2. Comprobar prefijos desde el total - 1 hasta el mínimo permitido por el umbral (95% o -4 dígitos)
+        const largoTotal = partidaNorm.length;
+        const largoMinimoPorcentaje = Math.ceil(largoTotal * umbral);
+        const largoMinimo4Digitos = Math.max(1, largoTotal - 4);
+        const largoMinimoAceptable = Math.min(largoMinimoPorcentaje, largoMinimo4Digitos);
+
+        for (let len = largoTotal - 1; len >= largoMinimoAceptable; len--) {
+            const prefijo = partidaNorm.substring(0, len);
+            if (textoSinEspacios.includes(prefijo)) {
+                const porcentaje = Math.round((len / largoTotal) * 100);
+                return {
+                    ok: true,
+                    porcentaje: porcentaje,
+                    nota: `Partida aceptada (${porcentaje}% semejanza)`
+                };
+            }
+        }
+
+        return { ok: false, porcentaje: 0, nota: "Partida Presupuestaria 2026 no coincide (<95%)" };
+    }
+
     function esContenidoPDF(arrayBuffer) {
         const header = new Uint8Array(arrayBuffer.slice(0, 5));
         const signature = String.fromCharCode(...header);
@@ -454,7 +484,6 @@
             const textosPorArchivo = await extraerTextosPorArchivo(archivosValidos);
             const textoBruto = textosPorArchivo.map(a => a.textoNorm).join(" ");
             const textoNumeros = textoBruto.replace(/,/g, "");
-            // Versión sin espacios ni guiones para comparar partidas de manera limpia
             const textoSinEspacios = textoBruto.replace(/[\s\-]/g, "");
 
             infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
@@ -500,6 +529,7 @@
                 if (!nombre && !puesto && !partida2026 && !salario && !total) return;
 
                 let erroresFila = [];
+                let notasOk = [];
                 let archivosDondeAparece = [];
 
                 // 1. Verificar y contar Nombre
@@ -546,12 +576,14 @@
                 if (puesto && !textoBruto.includes(normalizarTexto(puesto))) {
                     erroresFila.push("Puesto no coincide");
                 }
-                // 3. Verificar Partida Presupuestaria 2026 (SOLO LOS PRIMEROS 40 DÍGITOS/CARACTERES sin guiones ni espacios)
+                // 3. Verificar Partida Presupuestaria 2026 con 95% de semejanza (tolera últimos 4 dígitos faltantes)
                 if (partida2026) {
                     const partNormCompleta = normalizarTexto(partida2026).replace(/[\s\-]/g, "");
-                    const partPrimeros40 = partNormCompleta.substring(0, 40);
-                    if (partPrimeros40 && !textoSinEspacios.includes(partPrimeros40)) {
-                        erroresFila.push("Partida Presupuestaria 2026 (primeros 40 dígitos) no coincide");
+                    const resultadoPartida = verificarPartidaConSemejanza(partNormCompleta, textoSinEspacios, 0.95);
+                    if (!resultadoPartida.ok) {
+                        erroresFila.push(resultadoPartida.nota);
+                    } else if (resultadoPartida.nota) {
+                        notasOk.push(resultadoPartida.nota);
                     }
                 }
                 // 4. Verificar Salario Mensual
@@ -566,7 +598,13 @@
                 }
 
                 const estadoTexto = erroresFila.length > 0 ? "ERROR" : "TODO BIEN";
-                const detalleTexto = erroresFila.length > 0 ? erroresFila.join(" | ") : "Coincide en los documentos";
+                let detalleTexto = "Coincide en los documentos";
+                if (erroresFila.length > 0) {
+                    detalleTexto = erroresFila.join(" | ");
+                } else if (notasOk.length > 0) {
+                    detalleTexto = notasOk.join(" | ");
+                }
+
                 const ubicacionTexto = archivosDondeAparece.length > 0
                     ? archivosDondeAparece.join(", ")
                     : `Solo en Excel (Fila ${filaExcelNum})`;
@@ -634,7 +672,7 @@
 
             if (erroresTotales === 0) {
                 resumenDiv.className = "summary ok";
-                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos y partidas presupuestarias 2026 coinciden.";
+                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos y partidas presupuestarias 2026 coinciden (con tolerancia del 95%).";
             } else {
                 resumenDiv.className = "summary error";
                 resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
