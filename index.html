@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador: Salario Mensual y FIN DE LA CONTRATACIÓN</title>
+    <title>Verificador: Puestos, Salario Mensual y FIN DE LA CONTRATACIÓN</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -16,7 +16,7 @@
             padding: 20px;
         }
         .container {
-            max-width: 1200px;
+            max-width: 1350px;
             margin: auto;
             background: #fff;
             padding: 25px;
@@ -191,13 +191,13 @@
 <body>
 
 <div class="container">
-    <h1>Verificador: Salario Mensual y FIN DE LA CONTRATACIÓN</h1>
+    <h1>Verificador: Puestos, Salario Mensual y FIN DE LA CONTRATACIÓN</h1>
     
     <div class="upload-section">
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Verifica: <b>Nombre</b>, <b>Salario Mensual</b> y <b>FIN DE LA CONTRATACIÓN</b></p>
+            <p class="note">Verifica: <b>Nombre</b>, <b>Puesto / Cargo</b>, <b>Salario Mensual</b> y <b>FIN DE LA CONTRATACIÓN</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -245,6 +245,7 @@
             <thead>
                 <tr>
                     <th>Nombre (Excel)</th>
+                    <th>Puesto / Cargo</th>
                     <th>Salario Mensual</th>
                     <th>FIN DE LA CONTRATACIÓN</th>
                     <th>Archivo(s) donde aparece</th>
@@ -476,12 +477,16 @@
                 };
 
                 const nombre = getCol(["nombre", "nombres"], ["nombre", "empleado", "persona"]);
+                const puesto = getCol(
+                    ["puesto", "cargo", "puesto / cargo"],
+                    ["puesto", "cargo", "plaza", "funcion"],
+                    ["departamento", "oficina", "direccion", "servicio"]
+                );
                 const salarioMensual = getCol(
                     ["mensual", "salario mensual", "honorario mensual"],
                     ["mensual", "salario", "sueldo"],
                     ["anual", "total"]
                 );
-                // Búsqueda EXACTA para "FIN DE LA CONTRATACIÓN" (y variantes comunes)
                 const finRaw = getCol(
                     ["fin de la contratacion", "fin de contratacion", "fin de contrato", "fin", "fecha fin"],
                     ["fin de la contratacion", "fin de contratacion", "contratacion", "fin de contrato", "fecha fin", "finalizacion", "terminacion", "vencimiento"],
@@ -489,7 +494,7 @@
                 );
                 const finContrato = formatearFechaExcel(finRaw);
 
-                if (!nombre && !salarioMensual && !finContrato) return;
+                if (!nombre && !puesto && !salarioMensual && !finContrato) return;
 
                 let erroresFila = [];
                 let archivosDondeAparece = [];
@@ -516,13 +521,18 @@
                     }
                 }
 
-                // 2. Verificar Salario Mensual
+                // 2. Verificar Puesto / Cargo
+                if (puesto && !textoBruto.includes(normalizarTexto(puesto))) {
+                    erroresFila.push("Puesto no coincide");
+                }
+
+                // 3. Verificar Salario Mensual
                 const salNorm = normalizarNumero(salarioMensual);
                 if (salNorm && !textoNumeros.includes(salNorm)) {
                     erroresFila.push(`Salario Mensual (${salNorm}) no encontrado`);
                 }
 
-                // 3. Verificar FIN DE LA CONTRATACIÓN
+                // 4. Verificar FIN DE LA CONTRATACIÓN
                 if (finContrato && !verificarFechaEnTexto(finContrato, textoBruto)) {
                     erroresFila.push(`FIN DE LA CONTRATACIÓN (${finContrato}) no coincide en PDF`);
                 }
@@ -537,6 +547,7 @@
 
                 datosReporte.push({
                     "Nombre (Excel)": nombre,
+                    "Puesto / Cargo": puesto,
                     "Salario Mensual": salarioMensual,
                     "FIN DE LA CONTRATACIÓN": finContrato,
                     "Archivo(s) donde aparece": ubicacionTexto,
@@ -547,6 +558,7 @@
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>${nombre}</td>
+                    <td>${puesto}</td>
                     <td>${salarioMensual}</td>
                     <td>${finContrato}</td>
                     <td>${archivosDondeAparece.length > 0 ? `<span class="badge-file">${archivosDondeAparece.join(", ")}</span>` : `<span style="color:#c0392b;">Solo Excel (Fila ${filaExcelNum})</span>`}</td>
@@ -588,7 +600,7 @@
 
             if (erroresTotales === 0) {
                 resumenDiv.className = "summary ok";
-                resumenDiv.innerText = "¡Todo está bien! Todos los nombres, salarios mensuales y fechas FIN DE LA CONTRATACIÓN coinciden.";
+                resumenDiv.innerText = "¡Todo está bien! Todos los nombres, puestos, salarios mensuales y fechas FIN DE LA CONTRATACIÓN coinciden.";
             } else {
                 resumenDiv.className = "summary error";
                 resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
@@ -617,7 +629,7 @@
         XLSX.utils.book_append_sheet(libro, hojaDetalle, "Reporte Verificacion");
         
         const fecha = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(libro, `Reporte_Salario_y_Fin_${fecha}.xlsx`);
+        XLSX.writeFile(libro, `Reporte_Puestos_Salario_y_Fin_${fecha}.xlsx`);
     }
 </script>
 
