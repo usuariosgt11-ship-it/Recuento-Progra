@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Partida 35 Dígitos</title>
+    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Vigencia y Honorarios</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -16,7 +16,7 @@
             padding: 20px;
         }
         .container {
-            max-width: 1380px;
+            max-width: 1450px;
             margin: auto;
             background: #fff;
             padding: 25px;
@@ -173,9 +173,9 @@
         }
         th, td {
             border: 1px solid #ddd;
-            padding: 10px;
+            padding: 9px;
             text-align: left;
-            font-size: 13px;
+            font-size: 12.5px;
         }
         th {
             background-color: #2c3e50;
@@ -203,7 +203,7 @@
             border: 1px solid #bdc3c7;
             padding: 2px 6px;
             border-radius: 4px;
-            font-size: 12px;
+            font-size: 11.5px;
             color: #2c3e50;
         }
     </style>
@@ -217,7 +217,7 @@
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Columnas: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (compara primeros 35 números), <b>Salario Mensual</b>, <b>Total</b>, <b>Fecha Fin de Contrato</b></p>
+            <p class="note">Verifica: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (primeros 35 números), <b>Honorarios</b>, <b>Salario Mensual</b>, <b>Total</b> y <b>Vigencia del Contrato</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -286,9 +286,10 @@
                     <th>Nombre (Excel)</th>
                     <th>Puesto / Cargo</th>
                     <th>Partida Presupuestaria 2026</th>
+                    <th>Honorarios</th>
                     <th>Salario Mensual</th>
                     <th>Total</th>
-                    <th>Fecha Fin de Contrato</th>
+                    <th>Vigencia / Fin de Contrato</th>
                     <th>Archivo(s) donde aparece</th>
                     <th>Estado</th>
                     <th>Detalle / Error encontrado</th>
@@ -305,6 +306,11 @@
     let datosReporte = [];
     let datosResumenConteo = [];
     let datosFaltantes = [];
+
+    const MESES_ES = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+    ];
 
     function esArchivoValido(file) {
         const nombre = file.name.toLowerCase();
@@ -352,15 +358,48 @@
         return valor.toString().trim();
     }
 
+    // Verifica una fecha de vigencia aceptando formatos numéricos (DD/MM/YYYY, DD-MM-YYYY) o en texto ("31 de diciembre de 2026")
+    function verificarVigenciaEnTexto(fechaTexto, textoNorm) {
+        if (!fechaTexto) return true;
+        const fechaNorm = normalizarTexto(fechaTexto);
+
+        // 1. Coincidencia directa del texto de vigencia
+        if (textoNorm.includes(fechaNorm)) return true;
+
+        // 2. Si es una fecha tipo DD/MM/AAAA o DD-MM-AAAA, probar variantes comunes en PDFs
+        const match = fechaNorm.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (match) {
+            const dia = parseInt(match[1], 10);
+            const diaPad = String(dia).padStart(2, '0');
+            const mesNum = parseInt(match[2], 10);
+            const mesPad = String(mesNum).padStart(2, '0');
+            const anio = match[3];
+            const mesNombre = MESES_ES[mesNum - 1] || "";
+
+            const variantes = [
+                `${diaPad}/${mesPad}/${anio}`,
+                `${dia}/${mesNum}/${anio}`,
+                `${diaPad}-${mesPad}-${anio}`,
+                `${dia}-${mesNum}-${anio}`,
+                `${dia} de ${mesNombre} de ${anio}`,
+                `${diaPad} de ${mesNombre} de ${anio}`,
+                `${dia} de ${mesNombre} del ${anio}`,
+                `${diaPad} de ${mesNombre} del ${anio}`
+            ];
+
+            return variantes.some(v => v && textoNorm.includes(v));
+        }
+
+        return false;
+    }
+
     // Valida ÚNICAMENTE los primeros 35 números de la partida e ignora los últimos dígitos
     function verificarPartida35Digitos(partidaRaw, textoSoloNumeros) {
         if (!partidaRaw) return { ok: true, nota: "" };
 
-        // Extraer solo los dígitos numéricos de la partida del Excel
         const soloDigitosPartida = partidaRaw.toString().replace(/\D/g, "");
         if (!soloDigitosPartida) return { ok: true, nota: "" };
 
-        // Tomar únicamente los primeros 35 números (o todos si la partida es más corta)
         const primeros35 = soloDigitosPartida.substring(0, 35);
 
         if (textoSoloNumeros.includes(primeros35)) {
@@ -475,7 +514,6 @@
             const textosPorArchivo = await extraerTextosPorArchivo(archivosValidos);
             const textoBruto = textosPorArchivo.map(a => a.textoNorm).join(" ");
             const textoNumeros = textoBruto.replace(/,/g, "");
-            // Versión con ÚNICAMENTE dígitos (sin guiones, espacios ni letras) para comparar los primeros 35 números de partida
             const textoSoloDigitos = textoBruto.replace(/\D/g, "");
 
             infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
@@ -510,15 +548,16 @@
                 const nombre = getCol(["nombre", "empleado", "persona"]);
                 const puesto = getCol(["puesto", "cargo", "plaza", "funcion"]);
                 const partida2026 = getCol(["partida presupuestaria 2026", "partida 2026", "partida"], ["2025", "2027"]);
-                const salario = getCol(["salario", "sueldo", "mensual"]);
-                const total = getCol(["total", "monto"]);
-                const finContratoRaw = getCol(
-                    ["fin de contrato", "fecha fin", "finalizacion", "terminacion", "vencimiento", "fin contrato", "al"],
-                    ["inicio", "salario", "total", "partida"]
+                const honorarios = getCol(["honorario", "honorarios"]);
+                const salario = getCol(["salario", "sueldo", "mensual"], ["honorario"]);
+                const total = getCol(["total", "monto"], ["honorario", "salario"]);
+                const vigenciaRaw = getCol(
+                    ["vigencia", "fin de contrato", "fecha fin", "finalizacion", "terminacion", "vencimiento", "fin contrato", "al"],
+                    ["inicio", "salario", "total", "partida", "honorario"]
                 );
-                const finContrato = formatearFechaExcel(finContratoRaw);
+                const vigencia = formatearFechaExcel(vigenciaRaw);
 
-                if (!nombre && !puesto && !partida2026 && !salario && !total) return;
+                if (!nombre && !puesto && !partida2026 && !honorarios && !salario && !total && !vigencia) return;
 
                 let erroresFila = [];
                 let archivosDondeAparece = [];
@@ -567,22 +606,31 @@
                 if (puesto && !textoBruto.includes(normalizarTexto(puesto))) {
                     erroresFila.push("Puesto no coincide");
                 }
-                // 3. Verificar Partida Presupuestaria 2026 (SOLO PRIMEROS 35 NÚMEROS)
+                // 3. Verificar Partida Presupuestaria 2026 (PRIMEROS 35 NÚMEROS)
                 if (partida2026) {
                     const resultadoPartida = verificarPartida35Digitos(partida2026, textoSoloDigitos);
                     if (!resultadoPartida.ok) {
                         erroresFila.push(resultadoPartida.nota);
                     }
                 }
-                // 4. Verificar Salario Mensual
+                // 4. Verificar Honorarios
+                const honNorm = normalizarNumero(honorarios);
+                if (honNorm && !textoNumeros.includes(honNorm)) {
+                    erroresFila.push(`Honorarios (${honNorm}) no encontrados`);
+                }
+                // 5. Verificar Salario Mensual
                 const salNorm = normalizarNumero(salario);
                 if (salNorm && !textoNumeros.includes(salNorm)) {
                     erroresFila.push(`Salario (${salNorm}) no encontrado`);
                 }
-                // 5. Verificar Total
+                // 6. Verificar Total
                 const totNorm = normalizarNumero(total);
                 if (totNorm && !textoNumeros.includes(totNorm)) {
                     erroresFila.push(`Total (${totNorm}) no encontrado`);
+                }
+                // 7. Verificar Vigencia del Contrato
+                if (vigencia && !verificarVigenciaEnTexto(vigencia, textoBruto)) {
+                    erroresFila.push(`Vigencia (${vigencia}) no coincide en PDF`);
                 }
 
                 const estadoTexto = erroresFila.length > 0 ? "ERROR" : "TODO BIEN";
@@ -597,9 +645,10 @@
                     "Nombre (Excel)": nombre,
                     "Puesto / Cargo": puesto,
                     "Partida Presupuestaria 2026": partida2026,
+                    "Honorarios": honorarios,
                     "Salario Mensual": salario,
                     "Total": total,
-                    "Fecha Fin de Contrato": finContrato,
+                    "Vigencia / Fin de Contrato": vigencia,
                     "Archivo(s) donde aparece": ubicacionTexto,
                     "Estado": estadoTexto,
                     "Detalle / Error": detalleTexto
@@ -610,9 +659,10 @@
                     <td>${nombre}</td>
                     <td>${puesto}</td>
                     <td>${partida2026}</td>
+                    <td>${honorarios}</td>
                     <td>${salario}</td>
                     <td>${total}</td>
-                    <td>${finContrato}</td>
+                    <td>${vigencia}</td>
                     <td>${archivosDondeAparece.length > 0 ? `<span class="badge-file">${archivosDondeAparece.join(", ")}</span>` : `<span style="color:#c0392b;">Solo Excel (Fila ${filaExcelNum})</span>`}</td>
                     <td class="${erroresFila.length > 0 ? 'status-err' : 'status-ok'}">${estadoTexto}</td>
                     <td>${detalleTexto}</td>
@@ -654,7 +704,7 @@
 
             if (erroresTotales === 0) {
                 resumenDiv.className = "summary ok";
-                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos y primeros 35 números de partida coinciden.";
+                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos, partidas, honorarios y vigencias coinciden.";
             } else {
                 resumenDiv.className = "summary error";
                 resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
