@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verificador de Carpeta (PDF y ASPX) vs Excel - Fin de Contrato y Tipo de Servicios</title>
+    <title>Verificador: Salario Mensual y FIN de Contratación</title>
     <!-- Librerías para leer y exportar Excel (SheetJS) y leer PDF (PDF.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
@@ -16,7 +16,7 @@
             padding: 20px;
         }
         .container {
-            max-width: 1500px;
+            max-width: 1200px;
             margin: auto;
             background: #fff;
             padding: 25px;
@@ -117,7 +117,7 @@
         }
         .count-table {
             width: 100%;
-            max-width: 900px;
+            max-width: 800px;
             border-collapse: collapse;
             margin-bottom: 15px;
         }
@@ -146,23 +146,6 @@
             font-weight: normal;
             color: #c0392b;
         }
-        .lista-faltantes-celda li {
-            margin-bottom: 3px;
-        }
-        .missing-box {
-            display: none;
-            margin-top: 15px;
-            margin-bottom: 25px;
-            padding: 15px;
-            border: 1px solid #f5c6cb;
-            background-color: #fff8f8;
-            border-radius: 6px;
-        }
-        .missing-box h3 {
-            margin-top: 0;
-            color: #c0392b;
-            font-size: 16px;
-        }
         .table-wrapper {
             overflow-x: auto;
         }
@@ -173,16 +156,13 @@
         }
         th, td {
             border: 1px solid #ddd;
-            padding: 9px;
+            padding: 10px;
             text-align: left;
-            font-size: 12.5px;
+            font-size: 13px;
         }
         th {
             background-color: #2c3e50;
             color: white;
-        }
-        .missing-table th {
-            background-color: #c0392b;
         }
         .status-ok {
             color: #27ae60;
@@ -203,7 +183,7 @@
             border: 1px solid #bdc3c7;
             padding: 2px 6px;
             border-radius: 4px;
-            font-size: 11.5px;
+            font-size: 12px;
             color: #2c3e50;
         }
     </style>
@@ -211,13 +191,13 @@
 <body>
 
 <div class="container">
-    <h1>Verificador de Carpeta (PDF y ASPX) vs Excel</h1>
+    <h1>Verificador: Salario Mensual y FIN de Contratación</h1>
     
     <div class="upload-section">
         <div class="box">
             <h3>1. Sube tu archivo Excel (.xlsx, .xls, .csv)</h3>
             <input type="file" id="excelFile" accept=".xlsx, .xls, .csv">
-            <p class="note">Verifica: <b>Nombre</b>, <b>Puesto</b>, <b>Partida Presupuestaria 2026</b> (primeros 35 números), <b>Mensual</b>, <b>Total</b>, <b>Fin de Contrato</b> y <b>Tipo de Servicios</b></p>
+            <p class="note">Verifica únicamente: <b>Nombre</b>, <b>Salario Mensual</b> y <b>FIN de Contratación</b></p>
         </div>
         <div class="box">
             <h3>2. Selecciona la carpeta con los documentos</h3>
@@ -235,7 +215,6 @@
 
     <div id="resumen" class="summary"></div>
 
-    <!-- TABLA DE CONTEO DE NOMBRES -->
     <div id="seccionConteo" class="count-section">
         <h2>Resumen de Cantidad de Nombres</h2>
         <table class="count-table">
@@ -259,24 +238,6 @@
                 </tr>
             </tbody>
         </table>
-
-        <!-- TABLA DETALLADA DE NOMBRES FALTANTES -->
-        <div id="cajaFaltantes" class="missing-box">
-            <h3>Detalle de Nombres Faltantes y Dónde Están Registrados</h3>
-            <div class="table-wrapper">
-                <table id="tablaFaltantes" class="missing-table">
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Nombre Faltante</th>
-                            <th>Dónde está registrado</th>
-                            <th>Estado en PDF / ASPX</th>
-                        </tr>
-                    </thead>
-                    <tbody></tbody>
-                </table>
-            </div>
-        </div>
     </div>
 
     <div class="table-wrapper">
@@ -284,12 +245,8 @@
             <thead>
                 <tr>
                     <th>Nombre (Excel)</th>
-                    <th>Puesto / Cargo</th>
-                    <th>Partida Presupuestaria 2026</th>
-                    <th>Mensual</th>
-                    <th>Total</th>
-                    <th>Fin de Contrato</th>
-                    <th>Tipo de Servicios</th>
+                    <th>Salario Mensual</th>
+                    <th>FIN de Contratación</th>
                     <th>Archivo(s) donde aparece</th>
                     <th>Estado</th>
                     <th>Detalle / Error encontrado</th>
@@ -305,7 +262,6 @@
 
     let datosReporte = [];
     let datosResumenConteo = [];
-    let datosFaltantes = [];
 
     const MESES_ES = [
         "enero", "febrero", "marzo", "abril", "mayo", "junio",
@@ -358,7 +314,7 @@
         return valor.toString().trim();
     }
 
-    function verificarVigenciaEnTexto(fechaTexto, textoNorm) {
+    function verificarFechaEnTexto(fechaTexto, textoNorm) {
         if (!fechaTexto) return true;
         const fechaNorm = normalizarTexto(fechaTexto);
         if (textoNorm.includes(fechaNorm)) return true;
@@ -387,24 +343,6 @@
         }
 
         return false;
-    }
-
-    function verificarPartida35Digitos(partidaRaw, textoSoloNumeros) {
-        if (!partidaRaw) return { ok: true, nota: "" };
-
-        const soloDigitosPartida = partidaRaw.toString().replace(/\D/g, "");
-        if (!soloDigitosPartida) return { ok: true, nota: "" };
-
-        const primeros35 = soloDigitosPartida.substring(0, 35);
-
-        if (textoSoloNumeros.includes(primeros35)) {
-            return { ok: true, nota: "" };
-        }
-
-        return {
-            ok: false,
-            nota: "Error: Primeros 35 dígitos de la Partida no coinciden"
-        };
     }
 
     function esContenidoPDF(arrayBuffer) {
@@ -473,8 +411,6 @@
         const resumenDiv = document.getElementById('resumen');
         const seccionConteo = document.getElementById('seccionConteo');
         const listaFaltantesResumen = document.getElementById('listaFaltantesResumen');
-        const cajaFaltantes = document.getElementById('cajaFaltantes');
-        const tbodyFaltantes = document.getElementById('tablaFaltantes').querySelector('tbody');
         const tabla = document.getElementById('tablaResultados');
         const tbody = tabla.querySelector('tbody');
         const btn = document.getElementById('btnVerificar');
@@ -494,22 +430,18 @@
         btn.innerText = "Procesando archivos...";
         btnDesc.style.display = "none";
         tbody.innerHTML = "";
-        tbodyFaltantes.innerHTML = "";
         listaFaltantesResumen.innerHTML = "";
         listaFaltantesResumen.style.display = "none";
         resumenDiv.style.display = "none";
         seccionConteo.style.display = "none";
-        cajaFaltantes.style.display = "none";
         tabla.style.display = "none";
         datosReporte = [];
         datosResumenConteo = [];
-        datosFaltantes = [];
 
         try {
             const textosPorArchivo = await extraerTextosPorArchivo(archivosValidos);
             const textoBruto = textosPorArchivo.map(a => a.textoNorm).join(" ");
             const textoNumeros = textoBruto.replace(/,/g, "");
-            const textoSoloDigitos = textoBruto.replace(/\D/g, "");
 
             infoDiv.innerText = `Análisis completado. Se revisaron ${archivosValidos.length} archivo(s) (PDF y ASPX).`;
 
@@ -524,14 +456,14 @@
             let erroresTotales = 0;
             let totalNombresExcel = 0;
             let nombresEncontradosPDF = 0;
-            let numFaltante = 0;
+            let listaFaltantesNombres = [];
 
             filasExcel.forEach((fila, index) => {
                 const filaExcelNum = index + 2;
                 const keys = Object.keys(fila);
                 
-                // Busca primero coincidencia EXACTA (ej. "fin") y si no existe, busca coincidencia parcial
-                const getColExactaOParcial = (exactas, parciales = [], excluir = []) => {
+                // Busca primero coincidencia EXACTA del encabezado y luego parcial
+                const getCol = (exactas, parciales = [], excluir = []) => {
                     let key = keys.find(k => exactas.includes(normalizarTexto(k)));
                     if (!key) {
                         key = keys.find(k => {
@@ -544,44 +476,26 @@
                     return key ? fila[key] : "";
                 };
 
-                const nombre = getColExactaOParcial(["nombre", "nombres"], ["nombre", "empleado", "persona"]);
-                const puesto = getColExactaOParcial(["puesto", "cargo"], ["puesto", "cargo", "plaza", "funcion"]);
-                const partida2026 = getColExactaOParcial(
-                    ["partida presupuestaria 2026", "partida 2026"],
-                    ["partida presupuestaria 2026", "partida 2026", "partida"],
-                    ["2025", "2027"]
-                );
-                const mensual = getColExactaOParcial(
+                const nombre = getCol(["nombre", "nombres"], ["nombre", "empleado", "persona"]);
+                const salarioMensual = getCol(
                     ["mensual", "salario mensual", "honorario mensual"],
-                    ["mensual", "salario", "sueldo", "honorario"],
+                    ["mensual", "salario", "sueldo"],
                     ["anual", "total"]
                 );
-                const total = getColExactaOParcial(
-                    ["total", "anual", "honorario anual"],
-                    ["total", "anual", "monto"],
-                    ["mensual", "salario"]
+                // Búsqueda ESTRICTA de la columna FIN (sin la palabra "al" para evitar lugares o departamentos)
+                const finRaw = getCol(
+                    ["fin", "fecha fin", "fin de contrato", "fin contrato", "finalizacion", "terminacion", "vencimiento"],
+                    ["fecha fin", "fin de contrato", "fin contrato", "finalizacion", "terminacion", "vencimiento"],
+                    ["inicio", "salario", "total", "partida", "departamento", "oficina", "direccion", "lugar", "puesto", "servicio"]
                 );
-                // Búsqueda estricta para la columna FIN (sin la palabra "al" para evitar falsos positivos)
-                const finContratoRaw = getColExactaOParcial(
-                    ["fin", "fecha fin", "fin de contrato", "fin contrato", "finalizacion", "terminacion", "vencimiento", "vigencia"],
-                    ["fin de contrato", "fecha fin", "fin contrato", "finalizacion", "terminacion", "vencimiento", "vigencia"],
-                    ["inicio", "salario", "total", "partida", "honorario", "oficina", "direccion", "departamento", "lugar", "puesto", "servicio"]
-                );
-                const finContrato = formatearFechaExcel(finContratoRaw);
+                const finContrato = formatearFechaExcel(finRaw);
 
-                // Nueva columna: TIPO DE SERVICIOS (SERVICIOS TÉCNICOS / SERVICIOS PROFESIONALES)
-                const tipoServicios = getColExactaOParcial(
-                    ["tipo de servicios", "tipo de servicio", "servicios"],
-                    ["tipo de servicio", "tipo servicio", "servicios"],
-                    ["puesto", "cargo", "partida", "departamento"]
-                );
-
-                if (!nombre && !puesto && !partida2026 && !mensual && !total && !finContrato && !tipoServicios) return;
+                if (!nombre && !salarioMensual && !finContrato) return;
 
                 let erroresFila = [];
                 let archivosDondeAparece = [];
 
-                // 1. Verificar y contar Nombre
+                // 1. Verificar Nombre
                 if (nombre && nombre.toString().trim() !== "") {
                     totalNombresExcel++;
                     const nombreNorm = normalizarTexto(nombre);
@@ -596,59 +510,22 @@
                         nombresEncontradosPDF++;
                     } else {
                         erroresFila.push("Falta Nombre en PDF");
-                        numFaltante++;
-                        const origenExcel = `Excel: ${excelInput.name} (Fila ${filaExcelNum})`;
-                        
-                        datosFaltantes.push({
-                            "#": numFaltante,
-                            "Nombre Faltante": nombre,
-                            "Dónde está registrado": origenExcel,
-                            "Estado en PDF / ASPX": "No encontrado en ningún documento"
-                        });
-
+                        listaFaltantesNombres.push(nombre);
                         const li = document.createElement('li');
                         li.innerHTML = `<b>${nombre}</b> (Fila ${filaExcelNum})`;
                         listaFaltantesResumen.appendChild(li);
-
-                        const trF = document.createElement('tr');
-                        trF.innerHTML = `
-                            <td>${numFaltante}</td>
-                            <td><b>${nombre}</b></td>
-                            <td><span class="badge-file">${origenExcel}</span></td>
-                            <td class="status-err">No encontrado en ningún PDF / ASPX</td>
-                        `;
-                        tbodyFaltantes.appendChild(trF);
                     }
                 }
 
-                // 2. Verificar Puesto
-                if (puesto && !textoBruto.includes(normalizarTexto(puesto))) {
-                    erroresFila.push("Puesto no coincide");
+                // 2. Verificar Salario Mensual
+                const salNorm = normalizarNumero(salarioMensual);
+                if (salNorm && !textoNumeros.includes(salNorm)) {
+                    erroresFila.push(`Salario Mensual (${salNorm}) no encontrado`);
                 }
-                // 3. Verificar Partida Presupuestaria 2026 (PRIMEROS 35 NÚMEROS)
-                if (partida2026) {
-                    const resultadoPartida = verificarPartida35Digitos(partida2026, textoSoloDigitos);
-                    if (!resultadoPartida.ok) {
-                        erroresFila.push(resultadoPartida.nota);
-                    }
-                }
-                // 4. Verificar Mensual (Honorarios / Salario Mensual)
-                const menNorm = normalizarNumero(mensual);
-                if (menNorm && !textoNumeros.includes(menNorm)) {
-                    erroresFila.push(`Mensual (${menNorm}) no encontrado`);
-                }
-                // 5. Verificar Total / Anual
-                const totNorm = normalizarNumero(total);
-                if (totNorm && !textoNumeros.includes(totNorm)) {
-                    erroresFila.push(`Total (${totNorm}) no encontrado`);
-                }
-                // 6. Verificar Fin de Contrato (Vigencia)
-                if (finContrato && !verificarVigenciaEnTexto(finContrato, textoBruto)) {
-                    erroresFila.push(`Fin de contrato (${finContrato}) no coincide en PDF`);
-                }
-                // 7. Verificar Tipo de Servicios (SERVICIOS TÉCNICOS / SERVICIOS PROFESIONALES)
-                if (tipoServicios && !textoBruto.includes(normalizarTexto(tipoServicios))) {
-                    erroresFila.push(`Tipo de servicio (${tipoServicios}) no coincide en PDF`);
+
+                // 3. Verificar FIN de Contratación
+                if (finContrato && !verificarFechaEnTexto(finContrato, textoBruto)) {
+                    erroresFila.push(`FIN de contratación (${finContrato}) no coincide en PDF`);
                 }
 
                 const estadoTexto = erroresFila.length > 0 ? "ERROR" : "TODO BIEN";
@@ -661,12 +538,8 @@
 
                 datosReporte.push({
                     "Nombre (Excel)": nombre,
-                    "Puesto / Cargo": puesto,
-                    "Partida Presupuestaria 2026": partida2026,
-                    "Mensual": mensual,
-                    "Total": total,
-                    "Fin de Contrato": finContrato,
-                    "Tipo de Servicios": tipoServicios,
+                    "Salario Mensual": salarioMensual,
+                    "FIN de Contratación": finContrato,
                     "Archivo(s) donde aparece": ubicacionTexto,
                     "Estado": estadoTexto,
                     "Detalle / Error": detalleTexto
@@ -675,12 +548,8 @@
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td>${nombre}</td>
-                    <td>${puesto}</td>
-                    <td>${partida2026}</td>
-                    <td>${mensual}</td>
-                    <td>${total}</td>
+                    <td>${salarioMensual}</td>
                     <td>${finContrato}</td>
-                    <td>${tipoServicios}</td>
                     <td>${archivosDondeAparece.length > 0 ? `<span class="badge-file">${archivosDondeAparece.join(", ")}</span>` : `<span style="color:#c0392b;">Solo Excel (Fila ${filaExcelNum})</span>`}</td>
                     <td class="${erroresFila.length > 0 ? 'status-err' : 'status-ok'}">${estadoTexto}</td>
                     <td>${detalleTexto}</td>
@@ -688,7 +557,6 @@
                 tbody.appendChild(tr);
             });
 
-            // Mostrar tabla de conteo
             const nombresFaltantes = totalNombresExcel - nombresEncontradosPDF;
             const porcentaje = totalNombresExcel > 0
                 ? ((nombresEncontradosPDF / totalNombresExcel) * 100).toFixed(1) + "%"
@@ -702,7 +570,6 @@
 
             if (nombresFaltantes > 0) {
                 listaFaltantesResumen.style.display = "block";
-                cajaFaltantes.style.display = "block";
             }
 
             datosResumenConteo = [
@@ -711,7 +578,7 @@
                     "En Excel": totalNombresExcel,
                     "Encontrados en PDF / ASPX": nombresEncontradosPDF,
                     "Faltantes (No encontrados)": nombresFaltantes,
-                    "Nombres Faltantes": datosFaltantes.map(f => f["Nombre Faltante"]).join(", "),
+                    "Nombres Faltantes": listaFaltantesNombres.join(", "),
                     "% de Coincidencia": porcentaje
                 }
             ];
@@ -722,7 +589,7 @@
 
             if (erroresTotales === 0) {
                 resumenDiv.className = "summary ok";
-                resumenDiv.innerText = "¡Todo está bien! Todos los registros, puestos, partidas, montos, fechas de fin y tipos de servicio coinciden.";
+                resumenDiv.innerText = "¡Todo está bien! Todos los nombres, salarios mensuales y fechas FIN de contratación coinciden.";
             } else {
                 resumenDiv.className = "summary error";
                 resumenDiv.innerText = `Se encontraron errores o faltantes en ${erroresTotales} registro(s). Revisa la tabla o descarga el reporte.`;
@@ -744,22 +611,14 @@
         }
         const libro = XLSX.utils.book_new();
         
-        // Hoja 1: Resumen de conteo
         const hojaConteo = XLSX.utils.json_to_sheet(datosResumenConteo);
         XLSX.utils.book_append_sheet(libro, hojaConteo, "Resumen Conteo");
 
-        // Hoja 2: Lista de nombres faltantes y su ubicación
-        if (datosFaltantes.length > 0) {
-            const hojaFaltantes = XLSX.utils.json_to_sheet(datosFaltantes);
-            XLSX.utils.book_append_sheet(libro, hojaFaltantes, "Faltantes");
-        }
-
-        // Hoja 3: Detalle fila por fila
         const hojaDetalle = XLSX.utils.json_to_sheet(datosReporte);
         XLSX.utils.book_append_sheet(libro, hojaDetalle, "Reporte Verificacion");
         
         const fecha = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(libro, `Reporte_Verificacion_${fecha}.xlsx`);
+        XLSX.writeFile(libro, `Reporte_Salario_y_Fin_${fecha}.xlsx`);
     }
 </script>
 
